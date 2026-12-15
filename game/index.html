@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miso Saw It Change — a spot-the-difference game</title>
+<meta name="description" content="Three hand-drawn scenes, twenty-four small changes, one cat who saw everything. Tap what changed before the clock runs out.">
+<style>
+  :root{
+    --paper:#f7ecd7; --card:#fffaf0; --ink:#263238; --muted:#6b5d4f;
+    --coral:#e4572e; --teal:#147d74; --gold:#f2b33d; --line:#e3d2b4;
+    --good:#1d9e75; --bad:#d64541; --hint:#7c5cd6;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; padding:14px 16px 22px; color:var(--ink);
+    background:
+      radial-gradient(900px 420px at 15% -80px, #ffe9bd 0, transparent 60%),
+      radial-gradient(800px 500px at 95% 0, #cdeee6 0, transparent 55%),
+      var(--paper);
+    font:500 16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  .wrap{max-width:1240px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:2px 2px 10px}
+  h1{font:700 clamp(26px,3.4vw,40px)/1.05 Georgia,"Times New Roman",serif;margin:0;letter-spacing:.2px}
+  h1 .cat{color:var(--coral)}
+  .scope{color:var(--muted);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+  .hud{
+    display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    background:var(--card);border:2px solid var(--line);border-radius:16px;
+    padding:8px 12px;box-shadow:0 3px 0 var(--line);
+  }
+  .chip{display:inline-flex;align-items:center;gap:7px;font-weight:800;white-space:nowrap}
+  .chip small{color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+  .chip .val{font-variant-numeric:tabular-nums}
+  .spacer{flex:1}
+  .pips{display:inline-flex;gap:4px}
+  .pip{width:13px;height:13px;border-radius:50%;border:2px solid var(--ink);background:#fff}
+  .pip.on{background:var(--good);border-color:var(--good)}
+  .hearts{color:var(--bad);letter-spacing:2px;font-size:17px}
+  .hearts .off{color:#d8c9ae}
+  .timebar{flex:1 1 140px;min-width:110px;height:14px;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+  .timebar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--teal),#35b5a6);border-radius:99px;transition:width .25s linear}
+  .timebar.low i{background:linear-gradient(90deg,var(--bad),#f08a4b)}
+  .stage{position:relative;margin-top:12px}
+  .scenes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  figure{margin:0}
+  figcaption{display:flex;justify-content:space-between;align-items:center;margin:0 2px 6px;font-weight:800}
+  figcaption .tag{background:var(--ink);color:#fff;border-radius:99px;padding:2px 12px;font-size:13px;letter-spacing:.06em}
+  figcaption .tag.after{background:var(--coral)}
+  figcaption .where{color:var(--muted);font-size:13px;font-weight:700}
+  .scene{
+    display:block;width:100%;height:auto;border-radius:18px;cursor:crosshair;
+    border:3px solid var(--ink);box-shadow:0 6px 0 rgba(38,50,56,.85);
+    background:#fff;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  }
+  .scene:focus-visible{outline:4px solid var(--hint);outline-offset:3px}
+  .controls{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  button{
+    font:inherit;font-weight:800;color:#fff;background:var(--teal);
+    border:2px solid var(--ink);border-radius:99px;padding:10px 18px;cursor:pointer;
+    box-shadow:0 3px 0 var(--ink);transition:transform .06s, box-shadow .06s, background .15s;
+  }
+  button:hover:not(:disabled){background:#0f6a62}
+  button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.secondary{background:var(--card);color:var(--ink)}
+  button.secondary:hover:not(:disabled){background:#ffefd2}
+  button.hintbtn{background:var(--hint)}
+  button.hintbtn:hover:not(:disabled){background:#6a4bc4}
+  button:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+  .keys{color:var(--muted);font-size:13px;font-weight:700}
+  #msg{min-height:26px;margin:10px 2px 0;font-weight:800;font-size:17px}
+  #msg .plus{color:var(--good)} #msg .minus{color:var(--bad)} #msg .hintword{color:var(--hint)}
+  .log{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px;min-height:32px;align-items:center}
+  .log .empty{color:var(--muted);font-size:14px;font-weight:700}
+  .log .found-chip{
+    background:#e4f6ee;border:2px solid var(--good);color:#0d5c3f;border-radius:99px;
+    padding:3px 12px;font-size:13.5px;font-weight:800;animation:pop .35s ease;
+  }
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(38,50,56,.45);border-radius:18px;padding:16px;z-index:5;
+  }
+  .overlay[hidden]{display:none}
+  .card{
+    background:var(--card);border:3px solid var(--ink);border-radius:22px;max-width:560px;width:100%;
+    padding:26px 30px;text-align:center;box-shadow:0 10px 0 rgba(38,50,56,.85);
+    max-height:100%;overflow:auto;
+  }
+  .card h2{font:700 clamp(28px,4vw,42px)/1.1 Georgia,serif;margin:4px 0 8px}
+  .card .kicker{letter-spacing:.18em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--coral)}
+  .card p{margin:8px 0;color:#3d4a50}
+  .card .howto{font-size:17px;font-weight:700;color:var(--ink)}
+  .levels{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+  .levels span{background:#fff;border:2px solid var(--line);border-radius:14px;padding:7px 12px;font-weight:800;font-size:14px}
+  .levels b{color:var(--teal)}
+  .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .stats div{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 14px;min-width:96px}
+  .stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+  .stats small{color:var(--muted);font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:11px}
+  .card .row{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .card button{font-size:17px;padding:12px 26px}
+  .grade{font:700 54px/1 Georgia,serif;color:var(--gold);-webkit-text-stroke:2px var(--ink)}
+  footer{margin-top:16px;color:var(--muted);font-size:13px;font-weight:600;text-align:center}
+  /* SVG markers */
+  .mark-ring{fill:none;stroke:#fff;stroke-width:11}
+  .mark-ring2{fill:none;stroke:var(--good);stroke-width:6}
+  .mark-check{fill:none;stroke:var(--good);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+  .mark-badge{fill:var(--good);stroke:#fff;stroke-width:3}
+  .wrong-x{stroke:var(--bad);stroke-width:9;stroke-linecap:round;fill:none}
+  .wrong-ring{fill:none;stroke:var(--bad);stroke-width:5}
+  .hint-ring{fill:none;stroke:var(--hint);stroke-width:6;stroke-dasharray:12 9;animation:spin 2.4s linear infinite;transform-origin:center;transform-box:fill-box}
+  .reveal-ring{fill:none;stroke:var(--gold);stroke-width:6;stroke-dasharray:10 8}
+  .cursor-ring{fill:rgba(124,92,214,.14);stroke:var(--hint);stroke-width:4;stroke-dasharray:8 6}
+  .cursor-dot{fill:var(--hint)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .found-pop{animation:pop .4s ease;transform-origin:center;transform-box:fill-box}
+  @media (max-width:760px){
+    body{padding:10px 10px 18px}
+    .scenes{grid-template-columns:1fr;gap:16px}
+    .hud{gap:6px 10px;padding:8px 10px}
+    .keys{display:none}
+    #msg{font-size:16px}
+    .card{padding:20px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .hint-ring,.found-pop,.log .found-chip{animation:none}
+    .timebar i{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="cat">Miso</span> Saw It Change</h1>
+    <span class="scope">3 scenes · 24 changes · 3 misses a scene</span>
+  </header>
+
+  <div class="hud" aria-label="Game status">
+    <span class="chip"><small>Scene</small><span class="val" id="hud-level">1/3</span></span>
+    <span class="chip"><small>Found</small><span class="pips" id="hud-pips" aria-hidden="true"></span><span class="val" id="hud-count">0/7</span></span>
+    <span class="chip"><small>Score</small><span class="val" id="hud-score">0</span></span>
+    <span class="chip"><small>Combo</small><span class="val" id="hud-combo">×1</span></span>
+    <span class="chip"><small>Misses left</small><span class="hearts" id="hud-lives" aria-label="3 misses left">♥♥♥</span></span>
+    <span class="chip"><small>Time</small><span class="val" id="hud-time">1:40</span></span>
+    <span class="timebar" id="hud-timebar" aria-hidden="true"><i></i></span>
+  </div>
+
+  <div class="stage">
+    <div class="scenes" id="scenes"></div>
+    <div class="overlay" id="overlay">
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+        <div class="kicker" id="card-kicker">A spot-the-difference game</div>
+        <h2 id="card-title">Miso Saw It Change</h2>
+        <div id="card-body"></div>
+        <div class="row" id="card-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="btn-hint" class="hintbtn" type="button">Hint −40</button>
+    <button id="btn-pause" class="secondary" type="button">Pause</button>
+    <button id="btn-restart" class="secondary" type="button">Restart scene</button>
+    <button id="btn-sound" class="secondary" type="button" aria-pressed="true">Sound on</button>
+    <span class="keys">Keyboard: Tab to a picture, arrows move the ring, Enter marks · H hint · P pause · R restart</span>
+  </div>
+
+  <p id="msg" role="status" aria-live="polite"></p>
+  <div class="log" id="log" aria-label="Changes found so far"></div>
+
+  <footer>Every scene is drawn in code on this page — no images, no network, works offline. Miso the cat is in every picture, watching.</footer>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Miso Saw It Change — spot the difference, three code-drawn scenes.
+ * Each difference is declared once with its own centre, radius,
+ * label and hint text, so click targets, markers and hints always
+ * agree with the artwork. The left picture is drawn with no changes
+ * applied; the right picture applies every change in the scene.
+ * ------------------------------------------------------------------ */
+const $ = (s) => document.querySelector(s);
+const INK = "#263238";
+
+/* Tiny SVG builders. Every shape inherits the scene's ink stroke. */
+const C  = (x,y,r,f,o="") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
+const E  = (x,y,rx,ry,f,o="") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+const R  = (x,y,w,h,f,rx=0,o="") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${o}/>`;
+const P  = (d,f="none",o="") => `<path d="${d}" fill="${f}" ${o}/>`;
+const L  = (x1,y1,x2,y2,o="") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${o}/>`;
+const T  = (x,y,s,size,f,anchor="middle",weight="800") =>
+  `<text x="${x}" y="${y}" font-family="Georgia,serif" font-size="${size}" font-weight="${weight}" fill="${f}" text-anchor="${anchor}" stroke="none">${s}</text>`;
+const shadow = (x,y,rx) => E(x,y,rx,rx*0.16,"rgba(38,50,56,.18)",'stroke="none"');
+const cloud = (x,y,s,f="#ffffff") =>
+  `<g fill="${f}">${C(x,y,26*s,f)}${C(x+30*s,y+4*s,20*s,f)}${C(x-30*s,y+6*s,19*s,f)}${R(x-44*s,y,88*s,20*s,f,10*s)}</g>`;
+const bird = (x,y,s=1,f=INK) =>
+  P(`M${x-14*s} ${y} q${8*s} ${-9*s} ${14*s} 0 q${6*s} ${-9*s} ${14*s} 0`,"none",
+    `stroke="${f}" stroke-width="${3.2*s}" fill="none"`);
+const star = (x,y,r,f="#ffe9a8") =>
+  P(`M${x} ${y-r} L${x+r*0.32} ${y-r*0.32} L${x+r} ${y} L${x+r*0.32} ${y+r*0.32} L${x} ${y+r} L${x-r*0.32} ${y+r*0.32} L${x-r} ${y} L${x-r*0.32} ${y-r*0.32} Z`,f,'stroke="none"');
+
+/* Miso, the witness. Sitting cat, parameterised so scenes can dress her. */
+function miso(x,y,s=1,body="#f08a4b",extra=""){
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    ${shadow(0,44,34)}
+    ${P("M26 34 q34 4 30 -22 q-2 -14 -14 -16","none",`stroke="${body}" stroke-width="13" fill="none"`)}
+    ${P("M-24 42 q-4 -46 24 -46 q28 0 24 46 q-24 10 -48 0 Z",body)}
+    ${E(0,22,13,17,"#fff3e2",'stroke="none"')}
+    ${P("M-20 -30 l-4 -20 l18 10 Z",body)}${P("M20 -30 l4 -20 l-18 10 Z",body)}
+    ${P("M-18 -36 l-2 -9 l9 5 Z","#f6b8c1",'stroke="none"')}${P("M18 -36 l2 -9 l-9 5 Z","#f6b8c1",'stroke="none"')}
+    ${C(0,-22,23,body)}
+    ${C(-8,-24,3.4,INK,'stroke="none"')}${C(8,-24,3.4,INK,'stroke="none"')}
+    ${P("M-3 -16 h6 l-3 4 Z","#d64541",'stroke="none"')}
+    ${P("M-22 -15 h-13 M-21 -9 l-12 4 M22 -15 h13 M21 -9 l12 4","none",'stroke-width="2.2"')}
+    ${P("M-14 42 v-12 M14 42 v-12","none",'stroke-width="3"')}
+    ${extra}
+  </g>`;
+}
+const bow = (x,y,f="#d64541") =>
+  `<g transform="translate(${x} ${y})">${P("M0 0 L-13 -8 q-4 8 0 16 Z",f)}${P("M0 0 L13 -8 q4 8 0 16 Z",f)}${C(0,0,4.5,f)}</g>`;
+
+/* ================= Scene 1 — Morning at the bakery ================= */
+function drawBakery(alt, uid){
+  let s = `<defs><linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8dff0"/><stop offset=".65" stop-color="#dff3e4"/>
+      <stop offset="1" stop-color="#fff0cd"/></linearGradient></defs>`;
+  s += R(0,0,640,480,`url(#sky${uid})`,0,'stroke="none"');
+  /* distant rooftops */
+  s += P("M0 300 V210 l46 -30 l46 30 v90 Z","#b9d8d2",'stroke="none" opacity=".65"');
+  s += P("M548 300 v-74 l44 -28 l48 28 v74 Z","#b9d8d2",'stroke="none" opacity=".65"');
+  /* sun — difference: rays */
+  if(!alt("sun")){
+    for(let a=0;a<8;a++){
+      const t=a*Math.PI/4, x1=88+Math.cos(t)*46, y1=78+Math.sin(t)*46,
+            x2=88+Math.cos(t)*62, y2=78+Math.sin(t)*62;
+      s += L(x1.toFixed(1),y1.toFixed(1),x2.toFixed(1),y2.toFixed(1),
+             'stroke="#f2a33d" stroke-width="7" stroke-linecap="round"');
+    }
+  }
+  s += C(88,78,36,"#ffd34d") + C(76,70,4,INK,'stroke="none"') + C(100,70,4,INK,'stroke="none"')
+     + P("M74 88 q14 10 28 0","none",'stroke-width="3.5"');
+  /* clouds — difference: the big right cloud */
+  s += cloud(292,52,.72) + cloud(548,60,.92);
+  s += bird(196,58) + bird(238,42,.8) + bird(398,44,.85);
+  /* tree, left */
+  s += shadow(88,438,62);
+  s += P("M78 438 q4 -70 -6 -118 l16 -4 q12 52 12 122 Z","#8a5a3b");
+  s += C(88,252,66,"#4e9e57") + C(44,288,42,"#5cae62") + C(134,286,44,"#5cae62") + C(88,300,50,"#67bb6b");
+  if(!alt("apples"))
+    for(const [x,y] of [[58,238],[112,224],[128,282],[66,300],[94,268]])
+      s += C(x,y,10,"#e4572e") + L(x,y-10,x+3,y-17,'stroke-width="3"');
+  /* chimney + smoke — difference: smoke */
+  s += R(428,86,40,74,"#c96f4a") + R(420,76,56,16,"#a8542f",4);
+  if(!alt("smoke")){
+    s += C(448,56,13,"#ffffff",'opacity=".92"') + C(432,38,17,"#ffffff",'opacity=".8"')
+       + C(412,22,20,"#ffffff",'opacity=".62"');
+  }
+  /* bakery building */
+  s += shadow(335,442,196);
+  s += R(172,196,326,240,"#ffe3ae",6);
+  s += P("M150 202 L335 116 L520 202 Z","#c9503c");
+  s += P("M150 202 L335 116 L520 202","none",'stroke-width="6"');
+  /* sign — difference: badge icon, croissant becomes cupcake */
+  s += R(222,208,226,44,"#fffaf0",12);
+  s += C(252,230,19,"#f2b33d");
+  if(!alt("sign")){
+    s += P("M238 238 q-5 -17 14 -18 q19 1 14 18 q-7 -7 -14 -7 q-7 0 -14 7 Z","#c97b3f");
+    s += P("M246 224 q6 5 12 0","none",'stroke-width="2.6"');
+  }else{
+    s += P("M241 234 h22 l-4 13 h-14 Z","#7c5cd6");
+    s += C(252,227,11,"#f6b8c1") + C(252,214,5,"#d64541");
+  }
+  s += T(356,240,"BAKERY",30,"#8a4b2a");
+  /* awning — difference: stripe colour */
+  const stripe = alt("awning") ? "#2ea89a" : "#e4572e";
+  for(let i=0;i<8;i++){
+    const x=188+i*37;
+    s += P(`M${x} 262 h37 l5 34 q-23 12 -47 0 Z`, i%2 ? "#fff6e3" : stripe);
+  }
+  /* shop window with cakes */
+  s += R(200,308,104,92,"#bfe6ee",8) + L(252,308,252,400) + L(200,354,304,354);
+  s += P("M214 340 h34 l-4 12 h-26 Z","#f6b8c1") + C(231,334,6,"#d64541");
+  s += P("M262 340 h34 l-4 12 h-26 Z","#8a5a3b") + C(279,334,6,"#ffd34d");
+  s += P("M214 386 h34 l-4 12 h-26 Z","#fff3e2") + C(231,380,6,"#7c5cd6");
+  s += P("M262 386 h34 l-4 12 h-26 Z","#f2b33d") + C(279,380,6,"#d64541");
+  s += R(194,400,116,14,"#c96f4a",5);
+  /* door + wreath — difference: wreath */
+  s += R(330,306,74,130,"#147d74",10);
+  s += C(367,342,19,"#bfe6ee");
+  if(!alt("wreath")){
+    s += C(367,386,20,"none",'stroke="#2e7d46" stroke-width="11" fill="none"');
+    for(const [x,y] of [[352,374],[382,374],[367,404],[350,392],[384,392]]) s += C(x,y,4.5,"#d64541",'stroke="none"');
+    s += bow(367,364,"#f2b33d");
+  }
+  s += C(392,380,5,"#ffd34d");
+  s += R(318,436,98,12,"#cbb489",5);
+  /* right window + flower box */
+  s += R(424,308,62,74,"#bfe6ee",8) + L(455,308,455,382);
+  s += R(418,382,74,18,"#c96f4a",5);
+  for(const x of [432,455,478]){
+    s += L(x,382,x,366,'stroke="#2e7d46" stroke-width="4"');
+    s += C(x,360,9,"#f28bb4") + C(x,360,3.5,"#ffd34d",'stroke="none"');
+  }
+  /* lamppost, right */
+  s += shadow(566,442,34);
+  s += L(566,438,566,238,'stroke-width="8"');
+  s += P("M566 244 q0 -34 30 -38","none",'stroke-width="7"');
+  s += C(600,214,17,"#ffe9a8") + P("M584 202 q16 -16 32 0 Z","#263238");
+  /* crates of bread */
+  s += shadow(540,444,58);
+  s += R(498,402,84,38,"#b5793f",5) + L(498,421,582,421);
+  s += E(520,398,20,12,"#e8a558") + E(552,396,22,13,"#d98f3e");
+  s += P("M508 392 q6 5 12 0 M540 390 q6 5 12 0","none",'stroke-width="2.6"');
+  /* pavement + street */
+  s += R(0,436,640,44,"#d9c39a",0,'stroke="none"');
+  s += L(0,436,640,436,'stroke-width="4"');
+  for(let x=26;x<640;x+=64) s += E(x,460,24,7,"#c9ae7e",'stroke="none"');
+  /* Miso on the step — difference: her coat colour */
+  s += miso(148,400,.92, alt("cat") ? "#8d9aa5" : "#f08a4b", bow(17,-46,"#d64541"));
+  return s;
+}
+/* ================= Scene 2 — Harbor at dusk ================= */
+function drawHarbor(alt, uid){
+  let s = `<defs><linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e3a67"/><stop offset=".55" stop-color="#8a5a8e"/>
+      <stop offset=".82" stop-color="#f08a4b"/><stop offset="1" stop-color="#ffc46b"/></linearGradient>
+    <linearGradient id="sea${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a7f8f"/><stop offset="1" stop-color="#174e63"/></linearGradient></defs>`;
+  s += R(0,0,640,320,`url(#sky${uid})`,0,'stroke="none"');
+  for(const [x,y,r] of [[210,44,7],[262,80,5],[330,38,6],[392,66,5],[452,40,7],[150,110,5],[500,96,5]])
+    s += star(x,y,r);
+  /* moon — difference: crescent becomes full */
+  if(!alt("moon"))
+    s += P("M104 48 a36 36 0 1 0 0 64 a28 28 0 1 1 0 -64 Z","#ffe9a8");
+  else
+    s += C(88,80,34,"#ffe9a8") + C(76,70,6,"#f2cf7e",'stroke="none"') + C(96,92,8,"#f2cf7e",'stroke="none"');
+  s += cloud(300,120,.8,"#5a4a7a") + cloud(470,86,.66,"#6a5585");
+  /* gulls — difference: one gull leaves */
+  s += bird(196,150,1.1,"#fff3e2") + bird(252,128,.9,"#fff3e2");
+  if(!alt("gulls")) s += bird(226,182,1,"#fff3e2");
+  /* far hills + sun path */
+  s += P("M0 320 V272 q90 -34 180 -8 q80 22 150 4 q120 -30 310 6 v46 Z","#4a4468",'stroke="none" opacity=".8"');
+  /* sea */
+  s += R(0,318,640,162,`url(#sea${uid})`,0,'stroke="none"');
+  s += L(0,318,640,318,'stroke-width="4"');
+  for(const [x,y,w] of [[40,352,44],[150,382,56],[250,344,40],[420,352,52],[520,388,46],[90,424,60],[330,428,54],[470,440,64],[200,452,48]])
+    s += P(`M${x} ${y} q${w/4} -9 ${w/2} 0 q${w/4} 9 ${w/2} 0`,"none",'stroke="#bfe6ee" stroke-width="4" opacity=".75"');
+  for(let i=0;i<5;i++) s += R(286+i*4,330+i*22,68-i*8,7,"#ffc46b",3,'stroke="none" opacity=".55"');
+  /* harbor houses, left — difference: one window goes dark */
+  const houses = [[26,224,74,96,"#e4572e"],[104,204,80,116,"#f2b33d"],[188,232,66,88,"#2ea89a"]];
+  for(const [x,y,w,h,f] of houses){
+    s += R(x,y,w,h,f,4);
+    s += P(`M${x-6} ${y} L${x+w/2} ${y-34} L${x+w+6} ${y} Z`,"#3d3358");
+  }
+  const win = (x,y,lit) => R(x,y,20,24,lit?"#ffe9a8":"#2e3a4a",3);
+  s += win(40,244,true) + win(68,244,true) + win(52,284,true);
+  s += win(120,228,true) + win(150,228,!alt("window")) + win(134,268,true);
+  s += win(204,252,true) + win(228,252,true);
+  s += R(0,318,268,10,"#3d3358",0,'stroke="none"');
+  /* lighthouse, right — difference: the beam */
+  if(!alt("beam"))
+    s += P("M540 128 L356 76 L356 196 Z","#ffe9a8",'stroke="none" opacity=".5"');
+  s += P("M512 330 L524 168 h44 l12 162 Z","#fff6e3");
+  s += P("M518 272 h56 l3 34 h-62 Z","#e4572e") + P("M522 206 h48 l2 30 h-52 Z","#e4572e");
+  s += R(518,138,56,34,"#263238",5) + C(546,155,13,"#ffd34d");
+  s += P("M512 140 q34 -34 68 0 Z","#e4572e");
+  s += R(536,292,22,38,"#263238",8);
+  s += P("M492 348 q54 -26 108 0 l-8 22 h-92 Z","#5a4a5e");
+  /* sailboat — difference: sail colour */
+  s += shadow(338,392,74);
+  s += L(338,392,338,238,'stroke-width="7"');
+  s += P("M346 248 L346 356 L424 356 Z", alt("sail") ? "#2ea89a" : "#fff6e3");
+  s += P("M330 262 L330 356 L272 356 Z","#f6b8c1");
+  s += P("M338 238 l34 10 l-34 11 Z","#e4572e");
+  s += P("M262 366 h156 l-24 34 h-108 Z","#8a4b2a");
+  s += L(262,366,418,366,'stroke-width="5"');
+  s += C(316,382,8,"#ffe9a8") + C(348,382,8,"#ffe9a8") + C(380,382,8,"#ffe9a8");
+  /* rowboat — difference: it rows away */
+  if(!alt("rowboat")){
+    s += shadow(140,420,62);
+    s += P("M82 398 h116 l-18 30 h-80 Z","#2ea89a");
+    s += L(104,398,196,398,'stroke-width="5"');
+    s += L(168,392,214,356,'stroke-width="6"') + E(220,350,13,7,"#c98a4b");
+    s += R(122,382,34,16,"#c96f4a",4);
+  }
+  /* jumping fish — difference: the fish */
+  if(!alt("fish")){
+    s += P("M448 404 q26 -40 58 -34 q-6 16 8 24 q-34 22 -66 10 Z","#f2b33d");
+    s += P("M506 370 l20 -14 q2 20 -6 32 Z","#e4572e");
+    s += C(466,390,4,INK,'stroke="none"');
+    s += P("M440 424 q14 -10 28 0 M486 428 q14 -10 28 0","none",'stroke="#bfe6ee" stroke-width="4"');
+  }
+  /* buoy */
+  s += P("M576 430 l16 -34 l16 34 Z","#e4572e") + R(568,430,48,14,"#fff6e3",5) + C(592,388,8,"#ffd34d");
+  /* dock foreground */
+  s += R(0,446,640,34,"#7a5230",0,'stroke="none"');
+  s += L(0,446,640,446,'stroke-width="4"');
+  for(let x=40;x<640;x+=80) s += L(x,446,x,480,'stroke="#5e3d20" stroke-width="4"');
+  s += R(486,408,52,38,"#b5793f",5) + L(486,427,538,427);
+  s += C(512,400,17,"none",'stroke="#e8dcc0" stroke-width="7" fill="none"');
+  /* Miso on the dock — difference: her sailor hat */
+  const hat = alt("cat") ? "" :
+    `<g transform="translate(0 -44)">${E(0,0,24,8,"#fff6e3")}${P("M-17 0 q2 -18 17 -18 q15 0 17 18 Z","#fff6e3")}${R(-17,-6,34,6,"#2e3a67",2,'stroke="none"')}</g>`;
+  s += miso(214,404,.94,"#f08a4b",hat);
+  return s;
+}
+
+/* ================= Scene 3 — The greenhouse garden at night ================= */
+function drawGarden(alt, uid){
+  let s = `<defs><linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16324a"/><stop offset=".7" stop-color="#1d4a4a"/>
+      <stop offset="1" stop-color="#2a5d4a"/></linearGradient>
+    <radialGradient id="glow${uid}"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>`;
+  s += R(0,0,640,480,`url(#sky${uid})`,0,'stroke="none"');
+  for(const [x,y,r] of [[60,50,6],[150,34,5],[520,44,6],[588,90,5],[452,30,5],[96,120,4],[560,150,4]])
+    s += star(x,y,r);
+  s += P("M580 40 a28 28 0 1 0 0 50 a22 22 0 1 1 0 -50 Z","#ffe9a8");
+  /* string lights — difference: one bulb goes out */
+  s += P("M-6 44 Q320 128 646 36","none",'stroke="#0f2436" stroke-width="4"');
+  const bulbCols = ["#ffd34d","#f28bb4","#7fe0c3","#ffb35c","#9ecbff"];
+  for(let i=0;i<11;i++){
+    const t=i/10, x=-6+652*t, y=44+ (128-44)*2*t*(1-t) + (36-44)*t*t + 6;
+    const out = alt("bulb") && i===5;
+    if(!out) s += C(x,y+8,17,`url(#glow${uid})`,'stroke="none"');
+    s += L(x,y,x,y+8,'stroke-width="3"');
+    s += C(x,y+17,9, out ? "#5a6a72" : bulbCols[i%5]);
+  }
+  /* fireflies — difference: the swarm thins out */
+  const flies = alt("fireflies") ? [[428,168],[470,208]] :
+    [[408,150],[444,186],[478,142],[428,224],[492,196],[398,202]];
+  for(const [x,y] of flies){
+    s += C(x,y,13,`url(#glow${uid})`,'stroke="none"') + C(x,y,3.6,"#ffe97a",'stroke="none"');
+  }
+  /* butterfly — difference: it flutters off */
+  if(!alt("butterfly")){
+    s += `<g transform="translate(118 176) rotate(-14)">
+      ${E(-17,-8,18,12,"#b48ce8")}${E(17,-8,18,12,"#b48ce8")}
+      ${E(-14,10,14,10,"#8a5cd6")}${E(14,10,14,10,"#8a5cd6")}
+      ${E(0,0,5,17,"#263238")}${C(-18,-9,4,"#ffe9a8",'stroke="none"')}${C(18,-9,4,"#ffe9a8",'stroke="none"')}
+      ${P("M0 -16 q-10 -12 -18 -12 M0 -16 q10 -12 18 -12","none",'stroke-width="2.6"')}</g>`;
+  }
+  /* fence */
+  for(let x=8;x<640;x+=44){
+    if(x>196 && x<444) continue;
+    s += P(`M${x} 352 v-64 l11 -14 l11 14 v64 Z`,"#7a5a40");
+  }
+  s += R(0,306,200,10,"#8a6a4c",3) + R(440,306,200,10,"#8a6a4c",3);
+  /* greenhouse */
+  s += shadow(320,442,150);
+  s += P("M206 436 V252 q0 -104 114 -104 q114 0 114 104 v184 Z","rgba(160,225,220,.34)");
+  s += P("M206 436 V252 q0 -104 114 -104 q114 0 114 104 v184","none",'stroke="#cfeee8" stroke-width="6"');
+  s += P("M262 436 V238 q0 -82 58 -90 M378 436 V238 q0 -82 -58 -90","none",'stroke="#cfeee8" stroke-width="4" opacity=".8"');
+  s += L(206,300,434,300,'stroke="#cfeee8" stroke-width="4" opacity=".8"');
+  s += L(206,372,434,372,'stroke="#cfeee8" stroke-width="4" opacity=".8"');
+  s += R(196,430,248,14,"#5e4630",5);
+  /* plants inside; tall flower — difference */
+  s += P("M246 430 q-6 -58 -34 -84 M246 430 q0 -66 6 -96 M246 430 q10 -52 38 -76","none",'stroke="#3f9e63" stroke-width="8"');
+  for(const [x,y] of [[212,344],[252,332],[284,352]]) s += E(x,y,17,10,"#57b877",`transform="rotate(-24 ${x} ${y})"`);
+  s += R(224,424,46,26,"#c96f4a",5);
+  if(!alt("flower")){
+    s += L(352,430,352,300,'stroke="#3f9e63" stroke-width="8"');
+    s += E(332,366,19,10,"#57b877",'transform="rotate(-26 332 366)"');
+    s += E(372,340,19,10,"#57b877",'transform="rotate(26 372 340)"');
+    for(let a=0;a<6;a++){
+      const t=a*Math.PI/3;
+      s += C(352+Math.cos(t)*20,282+Math.sin(t)*20,14,"#f28bb4");
+    }
+    s += C(352,282,13,"#ffd34d");
+  }else{
+    s += L(352,430,352,356,'stroke="#3f9e63" stroke-width="8"');
+    s += E(332,392,19,10,"#57b877",'transform="rotate(-26 332 392)"');
+    s += E(372,378,19,10,"#57b877",'transform="rotate(26 372 378)"');
+  }
+  s += R(328,424,48,26,"#2ea89a",5);
+  s += C(320,196,26,`url(#glow${uid})`,'stroke="none"') + C(320,196,9,"#ffe9a8");
+  s += L(320,148,320,187,'stroke-width="3"');
+  /* ground */
+  s += R(0,436,640,44,"#1e4636",0,'stroke="none"');
+  s += L(0,436,640,436,'stroke-width="4"');
+  for(const x of [36,120,180,470,560,612])
+    s += P(`M${x} 452 q3 -16 8 -20 M${x+10} 452 q0 -14 -5 -19`,"none",'stroke="#3f9e63" stroke-width="4"');
+  /* mushrooms — difference: spots */
+  s += shadow(96,450,52);
+  s += P("M62 448 v-30 h22 v30 Z","#fff3e2") + P("M44 420 q29 -38 58 0 Z","#d64541");
+  s += P("M112 448 v-20 h16 v20 Z","#fff3e2") + P("M100 430 q20 -26 40 0 Z","#e4572e");
+  if(!alt("mushroom")){
+    s += C(64,402,7.5,"#fff6e3",'stroke="none"') + C(88,411,6.5,"#fff6e3",'stroke="none"')
+       + C(73,415,5,"#fff6e3",'stroke="none"') + C(120,419,5.5,"#fff6e3",'stroke="none"');
+  }
+  /* flower pot, left — deco */
+  s += R(140,404,52,40,"#7c5cd6",6);
+  s += L(166,404,166,372,'stroke="#3f9e63" stroke-width="6"');
+  for(let a=0;a<5;a++){ const t=a*Math.PI*2/5;
+    s += C(166+Math.cos(t)*14,358+Math.sin(t)*14,10,"#ffb35c"); }
+  s += C(166,358,8,"#8a4b2a");
+  /* snail on a leaf — difference: the snail */
+  s += E(252,452,44,13,"#3f9e63",'transform="rotate(-6 252 452)"');
+  if(!alt("snail")){
+    s += P("M228 446 q26 -14 48 -4 q8 4 2 10 h-46 q-10 -2 -4 -6 Z","#a8d8a8");
+    s += C(248,424,19,"#f2b33d");
+    s += P("M248 424 m-11 0 a11 11 0 1 1 22 0 a6 6 0 1 0 -12 0","none",'stroke="#c97b3f" stroke-width="4" fill="none"');
+    s += L(272,438,280,420,'stroke-width="4"') + L(280,438,292,424,'stroke-width="4"');
+    s += C(280,418,4,"#263238",'stroke="none"') + C(293,422,4,"#263238",'stroke="none"');
+  }
+  /* garden table + teapot — difference: steam */
+  s += shadow(548,450,62);
+  s += L(516,446,528,386,'stroke-width="7"') + L(580,446,568,386,'stroke-width="7"');
+  s += R(496,376,104,14,"#8a6a4c",6);
+  if(!alt("steam")){
+    s += P("M540 322 q-10 -16 0 -28 q10 -12 2 -26","none",'stroke="#e8f4f2" stroke-width="6" opacity=".9"');
+    s += P("M562 322 q-10 -16 0 -28 q10 -12 2 -26","none",'stroke="#e8f4f2" stroke-width="6" opacity=".7"');
+  }
+  s += E(548,352,34,25,"#e4572e");
+  s += P("M516 346 q-24 -4 -26 -22 l16 4 q4 10 14 12 Z","#e4572e");
+  s += P("M580 340 q26 2 20 24 q-4 14 -22 12","none",'stroke="#e4572e" stroke-width="9" fill="none"');
+  s += C(548,326,8,"#ffd34d") + R(524,372,48,8,"#c9503c",4);
+  /* watering can — difference: colour */
+  const can = alt("can") ? "#f2b33d" : "#2ea89a";
+  s += shadow(462,450,44);
+  s += R(436,398,54,44,can,9);
+  s += P("M436 410 L404 384 l10 -10 l28 22 Z",can) + C(402,380,11,can);
+  s += P("M490 404 q28 4 22 26 q-4 16 -24 14","none",`stroke="${can}" stroke-width="9" fill="none"`);
+  s += P("M446 398 q17 -20 34 0","none",`stroke="${can}" stroke-width="8" fill="none"`);
+  /* pond + frog — difference: the frog */
+  s += E(566,458,66,17,"#2a7f8f");
+  s += P("M528 456 q16 -8 32 0 M566 464 q16 -8 32 0","none",'stroke="#bfe6ee" stroke-width="3.5"');
+  if(!alt("frog")){
+    s += E(566,440,24,16,"#57b877");
+    s += C(554,426,8,"#57b877") + C(578,426,8,"#57b877");
+    s += C(554,425,3.6,INK,'stroke="none"') + C(578,425,3.6,INK,'stroke="none"');
+    s += P("M554 442 q12 8 24 0","none",'stroke-width="3"');
+    s += C(546,438,5,"#f6b8c1",'stroke="none"') + C(586,438,5,"#f6b8c1",'stroke="none"');
+  }
+  /* Miso with a lantern, centre front */
+  s += C(320,404,44,`url(#glow${uid})`,'stroke="none"');
+  s += miso(320,404,.9,"#f08a4b", bow(17,-46,"#7fe0c3"));
+  return s;
+}
+
+/* ---------------- Levels: differences declared once ---------------- */
+const LEVELS = [
+  { name:"Morning at the Bakery", place:"Sunrise Lane", time:100, draw:drawBakery,
+    intro:"Someone rearranged the bakery before opening. Miso saw it happen.",
+    diffs:[
+      {id:"sun",    x:88,  y:78,  r:54, label:"The sun lost its rays",        hint:"Look at the top-left corner, near the sun."},
+      {id:"apples", x:88,  y:266, r:52, label:"The tree lost its apples",     hint:"Look at the tree on the left."},
+      {id:"smoke",  x:432, y:40,  r:46, label:"The chimney smoke vanished",   hint:"Look above the roof, on the right."},
+      {id:"sign",   x:252, y:230, r:32, label:"Croissant became a cupcake",   hint:"Look at the bakery sign."},
+      {id:"awning", x:335, y:282, rx:124, ry:36, label:"The awning turned mint", hint:"Look at the striped awning."},
+      {id:"wreath", x:367, y:386, r:38, label:"The door wreath is gone",      hint:"Look at the front door."},
+      {id:"cat",    x:148, y:402, r:46, label:"Miso changed her coat",        hint:"Look at the cat, bottom-left."},
+    ]},
+  { name:"Harbor at Dusk", place:"Lantern Quay", time:95, draw:drawHarbor,
+    intro:"The tide came in and took a few things with it. Miso kept count.",
+    diffs:[
+      {id:"moon",    x:88,  y:80,  r:46, label:"The crescent moon filled in",  hint:"Look at the moon, top-left."},
+      {id:"gulls",   x:226, y:182, r:38, label:"One gull flew off",            hint:"Count the gulls over the houses."},
+      {id:"window",  x:160, y:240, r:32, label:"A harbor window went dark",    hint:"Look at the lit windows on the left."},
+      {id:"beam",    x:460, y:140, rx:112, ry:54, label:"The lighthouse beam switched off", hint:"Follow the lighthouse light."},
+      {id:"sail",    x:378, y:312, r:52, label:"The big sail turned teal",     hint:"Look at the sailboat's big sail."},
+      {id:"rowboat", x:140, y:402, rx:64, ry:38, label:"The rowboat rowed away", hint:"Look on the water, bottom-left."},
+      {id:"fish",    x:482, y:392, r:46, label:"The jumping fish dived",       hint:"Look at the water right of the sailboat."},
+      {id:"cat",     x:214, y:366, r:38, label:"Miso lost her sailor hat",     hint:"Look at the cat on the dock."},
+    ]},
+  { name:"The Greenhouse Garden", place:"After dark", time:90, draw:drawGarden,
+    intro:"Night in the garden, and everything is quietly different. Miso has the lantern.",
+    diffs:[
+      {id:"bulb",      x:320, y:107, r:34, label:"A string-light bulb went out", hint:"Follow the string of lights overhead."},
+      {id:"butterfly", x:118, y:176, r:40, label:"The butterfly fluttered off",  hint:"Look in the sky on the left."},
+      {id:"fireflies", x:445, y:182, rx:58, ry:48, label:"Most fireflies went home", hint:"Look for fireflies on the right."},
+      {id:"flower",    x:352, y:282, r:44, label:"The tall greenhouse flower was picked", hint:"Look inside the greenhouse, right side."},
+      {id:"mushroom",  x:78,  y:414, r:42, label:"The mushrooms lost their spots", hint:"Look at the mushrooms, bottom-left."},
+      {id:"snail",     x:254, y:432, r:42, label:"The snail slid away",          hint:"Look at the big leaf near the bottom."},
+      {id:"can",       x:452, y:414, r:48, label:"The watering can turned gold", hint:"Look at the watering can."},
+      {id:"steam",     x:551, y:296, r:40, label:"The teapot stopped steaming",  hint:"Look above the garden table."},
+      {id:"frog",      x:566, y:438, r:38, label:"The frog hopped off",          hint:"Look at the little pond, bottom-right."},
+    ]},
+];
+
+/* ---------------- State ---------------- */
+const params = new URLSearchParams(location.search);
+const frozenState = params.get("state");           /* screenshot / demo states */
+let levelIdx = 0, score = 0, scoreAtLevelStart = 0;
+let found = new Set(), lives = 3, combo = 0, hintsLeft = 2;
+let timeLeft = 0, deadline = 0, playing = false, paused = false, frozen = false;
+let clicks = 0, hits = 0, totalClicks = 0, totalHits = 0, hintsUsed = 0;
+let cursor = {x:320, y:240}, cursorShown = false, hintTimer = null, soundOn = true;
+let audioCtx = null;
+
+const level = () => LEVELS[levelIdx];
+const fmtTime = (t) => Math.floor(t/60) + ":" + String(Math.max(0,t)%60).padStart(2,"0");
+
+function beep(freq, dur=0.12, type="sine", gain=0.06, when=0){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, audioCtx.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + when + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + when); o.stop(audioCtx.currentTime + when + dur + 0.02);
+  }catch(e){ /* sound is decoration; never break the game for it */ }
+}
+const sndFound = () => { beep(740,.12); beep(1108,.16,"sine",.06,.09); };
+const sndWrong = () => beep(196,.2,"triangle",.07);
+const sndWin   = () => [523,659,784,1046].forEach((f,i)=>beep(f,.18,"sine",.06,i*.11));
+const sndLose  = () => [392,330,262].forEach((f,i)=>beep(f,.22,"triangle",.06,i*.14));
+
+/* ---------------- Rendering ---------------- */
+function sceneSVG(side){
+  const alt = side === 1
+    ? (id) => level().diffs.some(d => d.id === id)
+    : () => false;
+  const label = side === 0 ? "Before" : "After";
+  return `<figure>
+    <figcaption><span class="tag${side?" after":""}">${label}</span>
+      <span class="where">${level().place}</span></figcaption>
+    <svg class="scene" viewBox="0 0 640 480" tabindex="0" role="application"
+      aria-label="${label} picture of ${level().name}. Arrow keys move the ring, Enter marks a change."
+      stroke="${INK}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      ${level().draw(alt, side)}
+      <g class="marks"></g><g class="fx"></g><g class="cursor"></g>
+    </svg></figure>`;
+}
+
+function renderScenes(){
+  $("#scenes").innerHTML = sceneSVG(0) + sceneSVG(1);
+  document.querySelectorAll(".scene").forEach(el => {
+    el.addEventListener("pointerdown", (e) => {
+      const pt = new DOMPoint(e.clientX, e.clientY)
+        .matrixTransform(el.getScreenCTM().inverse());
+      cursor = {x:pt.x, y:pt.y};
+      check(pt.x, pt.y);
+    });
+    el.addEventListener("keydown", onSceneKey);
+    el.addEventListener("focus", () => { cursorShown = true; drawCursor(); });
+    el.addEventListener("blur", () => { cursorShown = false; drawCursor(); });
+  });
+  for(const id of found) addMarker(diffById(id), false);
+  drawCursor();
+}
+const diffById = (id) => level().diffs.find(d => d.id === id);
+
+function markerSVG(d, cls=""){
+  const rx = Math.min(d.rx || d.r, 68), ry = Math.min(d.ry || d.r, 52);
+  return `<g class="${cls}">
+    <ellipse class="mark-ring" cx="${d.x}" cy="${d.y}" rx="${rx}" ry="${ry}"/>
+    <ellipse class="mark-ring2" cx="${d.x}" cy="${d.y}" rx="${rx}" ry="${ry}"/>
+    <circle class="mark-badge" cx="${d.x+rx*0.72}" cy="${d.y-ry*0.72}" r="15"/>
+    <path class="mark-check" d="M${d.x+rx*0.72-7} ${d.y-ry*0.72} l5 5 l9 -10" stroke-width="5"/>
+  </g>`;
+}
+function addMarker(d, pop=true){
+  document.querySelectorAll(".marks").forEach(g =>
+    g.insertAdjacentHTML("beforeend", markerSVG(d, pop ? "found-pop" : "")));
+}
+function flashFX(html, ms=950){
+  const nodes = [];
+  document.querySelectorAll(".fx").forEach(g => {
+    g.insertAdjacentHTML("beforeend", html);
+    nodes.push(g.lastElementChild);
+  });
+  setTimeout(() => nodes.forEach(n => n.remove()), ms);
+  return nodes;
+}
+function drawCursor(){
+  document.querySelectorAll(".cursor").forEach(g => {
+    g.innerHTML = cursorShown && playing
+      ? `<circle class="cursor-ring" cx="${cursor.x}" cy="${cursor.y}" r="30"/>
+         <circle class="cursor-dot" cx="${cursor.x}" cy="${cursor.y}" r="4"/>`
+      : "";
+  });
+}
+
+function hud(){
+  $("#hud-level").textContent = (levelIdx+1) + "/3 · " + level().name;
+  $("#hud-count").textContent = found.size + "/" + level().diffs.length;
+  $("#hud-pips").innerHTML = level().diffs
+    .map(d => `<span class="pip${found.has(d.id)?" on":""}"></span>`).join("");
+  $("#hud-score").textContent = score;
+  $("#hud-combo").textContent = "×" + (combo + 1);
+  $("#hud-lives").innerHTML = [0,1,2]
+    .map(i => i < lives ? "♥" : '<span class="off">♥</span>').join("");
+  $("#hud-lives").setAttribute("aria-label", lives + " misses left");
+  $("#hud-time").textContent = fmtTime(timeLeft);
+  const bar = $("#hud-timebar");
+  bar.querySelector("i").style.width = Math.max(0, timeLeft / level().time * 100) + "%";
+  bar.classList.toggle("low", timeLeft <= 15 && playing);
+  $("#btn-hint").textContent = hintsLeft > 0 ? `Hint −40 (${hintsLeft} left)` : "No hints left";
+  $("#btn-hint").disabled = !playing || paused || hintsLeft <= 0;
+  $("#btn-pause").textContent = paused ? "Resume" : "Pause";
+  $("#btn-pause").disabled = !playing;
+}
+function say(html){ $("#msg").innerHTML = html; }
+function renderLog(){
+  const items = level().diffs.filter(d => found.has(d.id));
+  $("#log").innerHTML = items.length
+    ? items.map(d => `<span class="found-chip">✓ ${d.label}</span>`).join("")
+    : `<span class="empty">Changes you find will be listed here — ${level().diffs.length} hiding in this scene.</span>`;
+}
+
+/* ---------------- Overlay cards ---------------- */
+function showCard(kicker, title, bodyHTML, actions){
+  $("#card-kicker").textContent = kicker;
+  $("#card-title").textContent = title;
+  $("#card-body").innerHTML = bodyHTML;
+  const row = $("#card-actions");
+  row.innerHTML = "";
+  for(const [label, fn, secondary] of actions){
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    if(secondary) b.className = "secondary";
+    b.addEventListener("click", () => { hideCard(); fn(); });
+    row.appendChild(b);
+  }
+  $("#overlay").hidden = false;
+  const first = row.querySelector("button");
+  if(first && !frozen) first.focus();
+}
+function hideCard(){ $("#overlay").hidden = true; }
+
+function startCard(){
+  showCard("A spot-the-difference game", "Miso Saw It Change", `
+    <p class="howto">Tap a difference in either picture. Find every change
+    before the clock runs out — three wrong taps end the scene.</p>
+    <p>Chain finds without a miss to grow your combo. A hint costs 40 points
+    and rings one hiding place. Miso the cat is in every scene; she is not
+    always innocent.</p>
+    <div class="levels">
+      <span><b>1</b> Morning at the Bakery · 7 changes</span>
+      <span><b>2</b> Harbor at Dusk · 8 changes</span>
+      <span><b>3</b> The Greenhouse Garden · 9 changes</span>
+    </div>`,
+    [["Play", () => startLevel(0, true)]]);
+}
+function statsHTML(extra=""){
+  const acc = totalClicks ? Math.round(totalHits / totalClicks * 100) : 100;
+  return `<div class="stats">
+    <div><b>${score}</b><small>score</small></div>
+    <div><b>${acc}%</b><small>accuracy</small></div>
+    <div><b>${hintsUsed}</b><small>hints used</small></div>${extra}</div>`;
+}
+
+/* ---------------- Game flow ---------------- */
+function setupLevel(idx){
+  levelIdx = idx;
+  found = new Set(); lives = 3; combo = 0; hintsLeft = 2;
+  timeLeft = level().time; paused = false;
+  cursor = {x:320, y:240};
+  renderScenes(); renderLog(); hud();
+}
+function startLevel(idx, freshGame=false){
+  if(freshGame){ score = 0; totalClicks = 0; totalHits = 0; hintsUsed = 0; }
+  scoreAtLevelStart = score;
+  setupLevel(idx);
+  playing = true; frozen = false;
+  deadline = Date.now() + timeLeft * 1000;
+  say(`<b>${level().name}.</b> ${level().intro} Find ${level().diffs.length} changes.`);
+  hud();
+}
+function restartScene(){
+  score = scoreAtLevelStart;
+  startLevel(levelIdx);
+  say("Scene restarted. Same changes, fresh eyes.");
+}
+function endLevel(won, reason){
+  playing = false; paused = false;
+  if(won){
+    const bonus = timeLeft * 2;
+    score += bonus;
+    hud(); sndWin();
+    const last = levelIdx === LEVELS.length - 1;
+    if(last){
+      const grade = score >= 4300 ? "S" : score >= 3900 ? "A" : score >= 3400 ? "B" : "C";
+      showCard("All 24 changes found", "Miso is impressed", `
+        <div class="grade">${grade}</div>
+        <p>Every scene solved, including <b>+${bonus}</b> for the time you saved.
+        The bakery, the harbor and the garden are exactly as they were —
+        which, Miso insists, is how she left them.</p>${statsHTML()}`,
+        [["Play again", () => startLevel(0, true)]]);
+    }else{
+      showCard(`Scene ${levelIdx+1} complete`, level().name + " — solved", `
+        <p>All ${level().diffs.length} changes found, with <b>+${bonus}</b> points
+        for ${timeLeft} seconds to spare. Next: <b>${LEVELS[levelIdx+1].name}</b>,
+        ${LEVELS[levelIdx+1].diffs.length} changes, ${LEVELS[levelIdx+1].time} seconds.</p>
+        ${statsHTML()}`,
+        [["Next scene", () => startLevel(levelIdx + 1)],
+         ["Replay scene", restartScene, true]]);
+    }
+  }else{
+    sndLose(); hud();
+    const left = level().diffs.length - found.size;
+    showCard("Scene over", reason, `
+      <p>${found.size} of ${level().diffs.length} changes found — ${left} still hiding.
+      Miso knows where they are. She is not telling.</p>${statsHTML()}`,
+      [["Try again", restartScene],
+       ["Show me the rest", revealRest, true]]);
+  }
+}
+function revealRest(){
+  for(const d of level().diffs){
+    if(found.has(d.id)) continue;
+    const rx = Math.min(d.rx || d.r, 68), ry = Math.min(d.ry || d.r, 52);
+    document.querySelectorAll(".fx").forEach(g => g.insertAdjacentHTML("beforeend",
+      `<ellipse class="reveal-ring" cx="${d.x}" cy="${d.y}" rx="${rx}" ry="${ry}"/>`));
+  }
+  say("The gold rings are the ones that got away. Restart when you're ready.");
+}
+
+/* ---------------- Checking a tap ---------------- */
+function normDist(d, x, y){
+  const rx = d.rx || d.r, ry = d.ry || d.r;
+  return Math.hypot((x - d.x) / rx, (y - d.y) / ry);
+}
+function unfreeze(){
+  if(!frozen) return;
+  frozen = false;
+  if(playing) deadline = Date.now() + timeLeft * 1000;
+}
+function check(x, y){
+  if(!playing || paused) return;
+  unfreeze();
+  const ranked = level().diffs
+    .map(d => ({d, n: normDist(d, x, y)}))
+    .sort((a,b) => a.n - b.n);
+  const best = ranked[0];
+  if(best.n <= 1 && found.has(best.d.id)){
+    say(`Already found: ${best.d.label.toLowerCase()}. No penalty — keep looking.`);
+    return;
+  }
+  clicks++; totalClicks++;
+  if(best.n <= 1){
+    found.add(best.d.id); hits++; totalHits++;
+    const gained = 100 + combo * 20;
+    score += gained; combo++;
+    addMarker(best.d);
+    sndFound(); renderLog(); hud();
+    if(found.size === level().diffs.length){
+      say(`<span class="plus">+${gained}</span> ${best.d.label}. That's all of them!`);
+      endLevel(true);
+    }else{
+      say(`<span class="plus">+${gained}</span> ${best.d.label}. ` +
+          `${level().diffs.length - found.size} to go.`);
+    }
+    return;
+  }
+  /* a miss */
+  lives--; combo = 0; sndWrong();
+  flashFX(`<g><circle class="wrong-ring" cx="${x}" cy="${y}" r="26"/>
+    <path class="wrong-x" d="M${x-13} ${y-13} L${x+13} ${y+13} M${x+13} ${y-13} L${x-13} ${y+13}"/></g>`);
+  hud();
+  if(lives <= 0){
+    say(`<span class="minus">Three misses.</span> The scene resets its secrets.`);
+    endLevel(false, "Three misses");
+  }else{
+    say(`<span class="minus">Same in both pictures.</span> ${lives} miss${lives===1?"":"es"} left.`);
+  }
+}
+function useHint(){
+  if(!playing || paused || hintsLeft <= 0) return;
+  unfreeze();
+  const target = level().diffs.find(d => !found.has(d.id));
+  if(!target) return;
+  hintsLeft--; hintsUsed++;
+  score = Math.max(0, score - 40);
+  combo = 0;
+  const rx = Math.min(target.rx || target.r, 68) + 14, ry = Math.min(target.ry || target.r, 52) + 14;
+  flashFX(`<ellipse class="hint-ring" cx="${target.x}" cy="${target.y}" rx="${rx}" ry="${ry}"/>`, 2600);
+  say(`<span class="hintword">Hint (−40):</span> ${target.hint}`);
+  beep(988,.14,"sine",.05);
+  hud();
+}
+function togglePause(){
+  if(!playing) return;
+  unfreeze();
+  paused = !paused;
+  if(paused){
+    timeLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    say("Paused. The pictures will wait — Miso is patient.");
+  }else{
+    deadline = Date.now() + timeLeft * 1000;
+    say("Back to it.");
+  }
+  hud();
+}
+
+/* ---------------- Input ---------------- */
+function onSceneKey(e){
+  const step = e.shiftKey ? 6 : 20;
+  const moves = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]};
+  if(moves[e.key]){
+    e.preventDefault();
+    cursorShown = true;
+    cursor.x = Math.min(632, Math.max(8, cursor.x + moves[e.key][0]));
+    cursor.y = Math.min(472, Math.max(8, cursor.y + moves[e.key][1]));
+    drawCursor();
+  }else if(e.key === "Enter" || e.key === " "){
+    e.preventDefault();
+    if(!e.repeat) check(cursor.x, cursor.y);
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if(e.target.matches("input,textarea")) return;
+  const k = e.key.toLowerCase();
+  if(k === "h") useHint();
+  else if(k === "p") togglePause();
+  else if(k === "r" && playing) restartScene();
+});
+$("#btn-hint").addEventListener("click", useHint);
+$("#btn-pause").addEventListener("click", togglePause);
+$("#btn-restart").addEventListener("click", () => { if(playing || found.size) restartScene(); });
+$("#btn-sound").addEventListener("click", (e) => {
+  soundOn = !soundOn;
+  e.currentTarget.textContent = soundOn ? "Sound on" : "Sound off";
+  e.currentTarget.setAttribute("aria-pressed", String(soundOn));
+  if(soundOn) beep(740,.1);
+});
+
+/* Clock */
+setInterval(() => {
+  if(!playing || paused || frozen) return;
+  timeLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  hud();
+  if(timeLeft <= 0) endLevel(false, "Time ran out");
+}, 200);
+
+/* ---------------- Boot + frozen demo states ----------------
+ * ?state=play&level=2&found=3   mid-scene, clock held until first tap
+ * ?state=hint&level=3           hint ring showing
+ * ?state=win / ?state=lose      end cards
+ * These exist for screenshots and testing; normal play needs no params. */
+(function boot(){
+  const lvl = Math.min(3, Math.max(1, parseInt(params.get("level") || "1", 10) || 1)) - 1;
+  if(!frozenState){
+    setupLevel(0);
+    playing = false;
+    say("Two pictures, a handful of quiet changes. Press Play when you're ready.");
+    startCard();
+    hud();
+    return;
+  }
+  frozen = true;
+  score = [0, 820, 1740][lvl];
+  totalClicks = [0, 9, 18][lvl]; totalHits = [0, 7, 15][lvl];
+  setupLevel(lvl);
+  scoreAtLevelStart = [0, 820, 1740][lvl];
+  const preFound = Math.min(level().diffs.length,
+    parseInt(params.get("found") || (frozenState === "win" ? "99" : "3"), 10) || 0);
+  for(let i = 0; i < preFound; i++){
+    found.add(level().diffs[i].id);
+    score += 100 + i * 20; combo = i + 1;
+  }
+  renderScenes(); renderLog();
+  timeLeft = Math.round(level().time * 0.62);
+  playing = true;
+  if(frozenState === "win"){
+    found = new Set(level().diffs.map(d => d.id));
+    renderScenes(); renderLog();
+    endLevel(true);
+    frozen = true;
+  }else if(frozenState === "lose"){
+    lives = 0;
+    endLevel(false, "Three misses");
+    frozen = true;
+  }else{
+    hideCard();
+    say(`<b>${level().name}.</b> ${level().intro} Find ${level().diffs.length} changes.`);
+    if(frozenState === "hint"){
+      const target = level().diffs.find(d => !found.has(d.id));
+      if(target){
+        const rx = Math.min(target.rx || target.r, 68) + 14, ry = Math.min(target.ry || target.r, 52) + 14;
+        document.querySelectorAll(".fx").forEach(g => g.insertAdjacentHTML("beforeend",
+          `<ellipse class="hint-ring" cx="${target.x}" cy="${target.y}" rx="${rx}" ry="${ry}"/>`));
+        say(`<span class="hintword">Hint (−40):</span> ${target.hint}`);
+      }
+    }
+  }
+  hud();
+})();
+
+/* Small test hook: lets automated checks play the real game logic. */
+window.__spot = {
+  snapshot: () => ({level: levelIdx + 1, score, lives, timeLeft, playing, paused,
+                    found: [...found], total: level().diffs.length,
+                    hintsLeft, combo}),
+  tap: (x, y) => check(x, y),
+  tapDiff: (id) => { const d = diffById(id); if(d) check(d.x, d.y); },
+  diffs: () => level().diffs.map(d => ({id:d.id, x:d.x, y:d.y})),
+  hint: useHint, pause: togglePause, restart: restartScene,
+  start: (n=1) => startLevel(n - 1, n === 1),
+};
+</script>
+</body>
+</html>
